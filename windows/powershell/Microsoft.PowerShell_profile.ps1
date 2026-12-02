@@ -510,6 +510,35 @@ function Invoke-AutoActivatePythonVenv {
 }
 (Get-Variable PWD).Attributes.Add((New-Object ValidateScript { Invoke-AutoActivatePythonVenv $_; return $true }))
 
+# === uv aliases ===
+@{
+    uva   = 'uv add'
+    uvexp = 'uv export --format requirements-txt --no-hashes --output-file requirements.txt --quiet'
+    uvi   = 'uv init'
+    uvinw = 'uv init --no-workspace'
+    uvl   = 'uv lock'
+    uvlr  = 'uv lock --refresh'
+    uvlu  = 'uv lock --upgrade'
+    uvp   = 'uv pip'
+    uvpi  = 'uv python install'
+    uvpl  = 'uv python list'
+    uvpp  = 'uv python pin'
+    uvpu  = 'uv python uninstall'
+    uvpy  = 'uv python'
+    uvr   = 'uv run'
+    uvrm  = 'uv remove'
+    uvs   = 'uv sync'
+    uvsr  = 'uv sync --refresh'
+    uvsu  = 'uv sync --upgrade'
+    uvtr  = 'uv tree'
+    uvup  = 'uv self update'
+    uvv   = 'uv venv'
+}.GetEnumerator() | ForEach-Object {
+    Set-Item "Function:\global:$($_.Key)" -Value (
+        [scriptblock]::Create("$($_.Value) @args")
+    )
+}
+
 # === manage files ===
 function Invoke-CreateLink() {
     param(
