@@ -37,6 +37,7 @@
     "debug.showBreakpointsInOverviewRuler": true,
     "deepseek-copilot.experimental.stabilizeToolList": true,
     "diffEditor.hideUnchangedRegions.enabled": true,
+    "docker.extension.dockerEngineAvailabilityPrompt": false,
     "editor.bracketPairColorization.enabled": false,
     "editor.cursorSmoothCaretAnimation": "on",
     "editor.find.autoFindInSelection": "multiline",
