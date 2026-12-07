@@ -87,7 +87,6 @@ function Test-HasCommand { param([string]$cmd)   return (Get-Command $cmd -Error
 function Test-HasDir     { param([string]$dir)   return [System.IO.Path]::Exists($dir)  }
 function Test-HasFile    { param([string]$file)  return [System.IO.File]::Exists($file) }
 
-# === edit files ===
 function Start-EditFile {
     param(
         [string]$file
@@ -103,10 +102,6 @@ function Start-EditFile {
     }
 }
 
-function Edit-PSProfile { Start-EditFile $profile }
-function Edit-Vimrc { Start-EditFile $HOME\_vimrc }
-function Edit-CommandHistory { Start-EditFile (Get-PSReadLineOption).HistorySavePath }
-
 function Edit-EnvironmentVariables {
     param (
         [switch] $sudo
@@ -118,28 +113,17 @@ function Edit-EnvironmentVariables {
     }
 }
 
-# === ls functions ===
-function Invoke-ListChildAutoSize { Get-ChildItem | Format-Wide -AutoSize }
-function Invoke-ListAllChildAutoSize { Get-ChildItem -Force | Format-Wide -AutoSize }
-function Invoke-ListAllChild { Get-ChildItem -Force }
-function Get-PathList { $env:PATH.Split(";") }
-
-# === cd functions ===
-function Set-LocationUpOne { Set-Location .. }
-function Set-LocationUpTwo { Set-Location ..\.. }
-function Set-LocationUpThree { Set-Location ..\..\.. }
-function Set-LocationUpFour { Set-Location ..\..\..\.. }
-
-# === open in cwd ===
-function Start-ExplorerCwd { explorer . }
-
-# === pwsh util functions ===
-function Invoke-ReloadPSProfile { . $profile }
-function Start-PwshAsAdmin { Start-Process pwsh -Verb runAs }
-
-# === manage ssh in wsl (deprecated) ===
-function Enable-SshServiceInWsl { wsl -- sudo service ssh start }
-function Disable-SshServiceInWsl { wsl -- sudo service ssh stop }
+function Get-PathList {
+    $path_groups = [ordered]@{
+        S = @([Environment]::GetEnvironmentVariable("PATH", "Machine") -split ';' | Where-Object { $_ -ne '' })
+        U = @([Environment]::GetEnvironmentVariable("PATH", "User") -split ';' | Where-Object { $_ -ne '' })
+    }
+    foreach ($group in $path_groups.GetEnumerator()) {
+        foreach ($path in $group.Value) {
+            [PSCustomObject]@{ Scope = $group.Key; Path = $path }
+        }
+    }
+}
 
 # === network ===
 function Set-Proxy {
@@ -353,7 +337,7 @@ function Get-VirtualEnvsCwd {
     }
 }
 
-# === miniconda function ===
+# === miniconda functions ===
 function Invoke-CondaHook {
     conda shell.powershell hook | Out-String | Where-Object { $_ } | Invoke-Expression
 }
@@ -510,35 +494,6 @@ function Invoke-AutoActivatePythonVenv {
 }
 (Get-Variable PWD).Attributes.Add((New-Object ValidateScript { Invoke-AutoActivatePythonVenv $_; return $true }))
 
-# === uv aliases ===
-@{
-    uva   = 'uv add'
-    uvexp = 'uv export --format requirements-txt --no-hashes --output-file requirements.txt --quiet'
-    uvi   = 'uv init'
-    uvinw = 'uv init --no-workspace'
-    uvl   = 'uv lock'
-    uvlr  = 'uv lock --refresh'
-    uvlu  = 'uv lock --upgrade'
-    uvp   = 'uv pip'
-    uvpi  = 'uv python install'
-    uvpl  = 'uv python list'
-    uvpp  = 'uv python pin'
-    uvpu  = 'uv python uninstall'
-    uvpy  = 'uv python'
-    uvr   = 'uv run'
-    uvrm  = 'uv remove'
-    uvs   = 'uv sync'
-    uvsr  = 'uv sync --refresh'
-    uvsu  = 'uv sync --upgrade'
-    uvtr  = 'uv tree'
-    uvup  = 'uv self update'
-    uvv   = 'uv venv'
-}.GetEnumerator() | ForEach-Object {
-    Set-Item "Function:\global:$($_.Key)" -Value (
-        [scriptblock]::Create("$($_.Value) @args")
-    )
-}
-
 # === manage files ===
 function Invoke-CreateLink() {
     param(
@@ -632,10 +587,6 @@ function Remove-ItemRecurseForce {
     )
     Remove-Item -Path $Path -Recurse -Force
 }
-
-# === calculate hash ===
-function Get-MD5Sum()       { param([string] $file) Get-FileHash -Algorithm MD5 -Path $file }
-function Get-SHA256Sum()    { param([string] $file) Get-FileHash -Algorithm SHA256 -Path $file }
 
 # === Other functions ===
 function Invoke-GenerateSrt {
@@ -1025,7 +976,6 @@ function Write-ConfSyncGitLog {
     "touch" = "New-Item"
 
     # command aliases
-    "o" = "explorer"
     "spa" = "SystemPropertiesAdvanced"
     "vi" = "vim"
     "gvi" = "gvim"
@@ -1040,32 +990,29 @@ function Write-ConfSyncGitLog {
     "of" = "onefetch"
     "yz" = "yazi"
 
-    # edit files
-    "pwshc" = "Edit-PSProfile"
-    "vimc" = "Edit-Vimrc"
-    "histc" = "Edit-CommandHistory"
+    # util functions
+    "pwshc" = "Start-EditFile $profile"
+    "vimc" = "Start-EditFile $HOME\_vimrc"
+    "histc" = "Start-EditFile (Get-PSReadLineOption).HistorySavePath"
     "envs" = "Edit-EnvironmentVariables"
 
-    # ls functions
     "l" = "Get-ChildItem"
-    "ls" = "Invoke-ListChildAutoSize"
-    "al" = "Invoke-ListAllChildAutoSize"
-    "la" = "Invoke-ListAllChildAutoSize"
-    "ll" = "Invoke-ListAllChild"
+    "ls" = "Get-ChildItem | Format-Wide -AutoSize"
+    "al" = "Get-ChildItem -Force | Format-Wide -AutoSize"
+    "la" = "Get-ChildItem -Force | Format-Wide -AutoSize"
+    "ll" = "Get-ChildItem -Force"
     "lsp" = "Get-PathList"
 
-    # cd functions
-    ".." = "Set-LocationUpOne"
-    "..." = "Set-LocationUpTwo"
-    "...." = "Set-LocationUpThree"
-    "....." = "Set-LocationUpFour"
+    ".." = "cd .."
+    "..." = "cd ..\.."
+    "...." = "cd ..\..\.."
+    "....." = "cd ..\..\..\.."
 
-    # open in cwd
-    "o." = "Start-ExplorerCwd"
+    "o" = "explorer"
+    "o." = "explorer ."
 
-    # pwsh util functions
-    "src" = "Invoke-ReloadPSProfile"
-    "su" = "Start-PwshAsAdmin"
+    "src" = ". $profile"
+    "su" = "Start-Process pwsh -Verb runAs"
 
     # network
     "px" = "Enable-Proxy"
@@ -1073,7 +1020,7 @@ function Write-ConfSyncGitLog {
     "wd" = "Test-WebConnection"
     "pjp" = "Set-ProxyJump"
 
-    # miniconda function
+    # miniconda functions
     "cdhk" = "Invoke-CondaHook"
 
     # creat/activate/deactivate python environments
@@ -1088,8 +1035,8 @@ function Write-ConfSyncGitLog {
     "rm-rf" = "Remove-ItemRecurseForce"
 
     # calculate hash
-    "md5sum" = "Get-MD5Sum"
-    "sha256sum" = "Get-SHA256Sum"
+    "md5sum" = "Get-FileHash -Algorithm MD5 -Path"
+    "sha256sum" = "Get-FileHash -Algorithm SHA256 -Path"
 
     # other functions
     "wisp" = "Invoke-GenerateSrt"
@@ -1105,4 +1052,35 @@ function Write-ConfSyncGitLog {
     "csg" = "Start-ConfSyncLazygit"
     "csl" = "Write-ConfSyncGitLog"
 
-}.GetEnumerator() | ForEach-Object { Set-Alias -Name $_.Key -Value $_.Value }
+    # uv aliases
+    "uva" = "uv add"
+    "uvexp" = "uv export --format requirements-txt --no-hashes --output-file requirements.txt --quiet"
+    "uvi" = "uv init"
+    "uvinw" = "uv init --no-workspace"
+    "uvl" = "uv lock"
+    "uvlr" = "uv lock --refresh"
+    "uvlu" = "uv lock --upgrade"
+    "uvp" = "uv pip"
+    "uvpi" = "uv python install"
+    "uvpl" = "uv python list"
+    "uvpp" = "uv python pin"
+    "uvpu" = "uv python uninstall"
+    "uvpy" = "uv python"
+    "uvr" = "uv run"
+    "uvrm" = "uv remove"
+    "uvs" = "uv sync"
+    "uvsr" = "uv sync --refresh"
+    "uvsu" = "uv sync --upgrade"
+    "uvtr" = "uv tree"
+    "uvup" = "uv self update"
+    "uvv" = "uv venv"
+
+}.GetEnumerator() | ForEach-Object {
+    if ($_.Value.Contains(' ')) {
+        Set-Item "Function:\global:$($_.Key)" -Value (
+            [scriptblock]::Create("$($_.Value) @args")
+        )
+    } else {
+        Set-Alias -Name $_.Key -Value $_.Value
+    }
+}
