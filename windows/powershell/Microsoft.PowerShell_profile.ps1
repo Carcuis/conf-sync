@@ -910,10 +910,10 @@ function Invoke-ConfSyncCheckAll {
     $params = "-a"
     foreach ($arg in $args) {
         switch -Regex ($arg) {
-            "^((-?f)|(-?-force))$"    { $params += " -f"; continue }
-            "^((-?h)|(-?-help))$"     { Show-Usage; return }
-            "^((-?s)|(-?-status))$"   { $params += " -s"; continue }
-            "^((-?v)|(-?-verbose))$"  { $params += " -v"; continue }
+            "^-?-?f(orce-sync)?$"   { $params += " -f"; continue }
+            "^-?-?h(elp)?$"         { Show-Usage; return }
+            "^-?-?s(tatus)?$"       { $params += " -s"; continue }
+            "^-?-?v(erbose)?$"      { $params += " -v"; continue }
             default { Write-Error "Error: Invalid option '$arg'"; Show-Usage; return }
         }
     }
@@ -936,9 +936,9 @@ function Invoke-ConfSyncUpdate {
     $params = "-a"
     foreach ($arg in $args) {
         switch -Regex ($arg) {
-            "^((-?f)|(-?-force))$"    { $params += " -f"; continue }
-            "^((-?h)|(-?-help))$"     { Show-Usage; return }
-            "^((-?v)|(-?-verbose))$"  { $params += " -v"; continue }
+            "^-?-?f(orce-sync)?$"   { $params += " -f"; continue }
+            "^-?-?h(elp)?$"         { Show-Usage; return }
+            "^-?-?v(erbose)?$"      { $params += " -v"; continue }
             default { Write-Error "Error: Invalid option '$arg'"; Show-Usage; return }
         }
     }
