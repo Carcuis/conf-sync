@@ -1476,38 +1476,53 @@ if has("nvim")
             preset = "intellij",
         },
     }
-
-    -- hide minimap on diff window
-    local group = vim.api.nvim_create_augroup("MinimapDiffVisibility", { clear = true })
-    local hidden_for_diff = false
-    local function sync_minimap()
-        local has_diff_window = false
-
-        for _, win in ipairs(vim.api.nvim_list_wins()) do
-            if vim.api.nvim_get_option_value("diff", { win = win }) then
-                has_diff_window = true
-                break
+    local group = vim.api.nvim_create_augroup("MinimapSplitVisibility", { clear = true })
+    local hidden_for_split = false
+    local function layout_width(layout)
+        local kind, children = unpack(layout)
+        if kind == "leaf" then
+            local buf = vim.api.nvim_win_get_buf(children)
+            local buftype = vim.api.nvim_get_option_value("buftype", { buf = buf })
+            return (buftype == "" or buftype == "nowrite") and 1 or 0
+        end
+        local width = 0
+        for _, child in ipairs(children) do
+            if kind == "row" then
+                width = width + layout_width(child)
+            else
+                width = math.max(width, layout_width(child))
             end
         end
-
-        if has_diff_window and not hidden_for_diff then
-            hidden_for_diff = true
+        return width
+    end
+    local function sync_minimap()
+        local has_vertical_split = layout_width(vim.fn.winlayout()) > 1
+        if has_vertical_split and not hidden_for_split then
+            hidden_for_split = true
             vim.cmd("MinimapHide")
-        elseif not has_diff_window and hidden_for_diff then
-            hidden_for_diff = false
+        elseif not has_vertical_split and hidden_for_split then
+            hidden_for_split = false
             vim.cmd("MinimapShow")
         end
     end
+    local sync_scheduled = false
     local function schedule_sync()
-        vim.schedule(sync_minimap)
+        if sync_scheduled then
+            return
+        end
+        sync_scheduled = true
+        vim.schedule(function()
+            sync_scheduled = false
+            sync_minimap()
+        end)
     end
-    vim.api.nvim_create_autocmd({ "VimEnter", "WinEnter", "WinNew", "WinClosed" }, {
+    vim.api.nvim_create_autocmd({ "VimEnter", "TabEnter", "WinNew", "WinClosed", "WinResized", "BufWinEnter" }, {
         group = group,
         callback = schedule_sync,
     })
     vim.api.nvim_create_autocmd("OptionSet", {
         group = group,
-        pattern = "diff",
+        pattern = "buftype",
         callback = schedule_sync,
     })
 EOF
