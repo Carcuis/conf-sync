@@ -1693,7 +1693,14 @@ if has("nvim")
     nnoremap <leader>gh <cmd>DiffviewFileHistory<CR>
     nnoremap <leader>gf <cmd>DiffviewFileHistory %<CR>
     lua << EOF
-    -- local cb = require'diffview.config'.diffview_callback
+    local function close_diffview()
+        local view = require("diffview.lib").get_current_view()
+        local window = view and view.cur_layout and view.cur_layout:get_main_win()
+        if window and window:is_valid() then
+            window:focus()
+        end
+        vim.cmd.DiffviewClose()
+    end
     require('diffview').setup {
         enhanced_diff_hl = true, -- See ':h diffview-config-enhanced_diff_hl'
         file_panel = {
@@ -1712,13 +1719,13 @@ if has("nvim")
         },
         keymaps = {
             view = {
-                { "n", "q", "<Cmd>DiffviewClose<CR>", { desc = "Quit diffview" } },
+                { "n", "q", close_diffview, { desc = "Quit diffview" } },
             },
             file_panel = {
-                { "n", "q", "<Cmd>DiffviewClose<CR>", { desc = "Quit diffview" } },
+                { "n", "q", close_diffview, { desc = "Quit diffview" } },
             },
             file_history_panel = {
-                { "n", "q", "<Cmd>DiffviewClose<CR>", { desc = "Quit diffview" } },
+                { "n", "q", close_diffview, { desc = "Quit diffview" } },
             },
         },
     }
@@ -1743,7 +1750,7 @@ if has("nvim")
     vim.api.nvim_create_autocmd("BufEnter", {
         pattern = "diffview://null",
         callback = function()
-            vim.keymap.set("n", "q", "<Cmd>DiffviewClose<CR>", { desc = "Quit Diffview", buffer = true })
+            vim.keymap.set("n", "q", close_diffview, { desc = "Quit Diffview", buffer = true })
         end
     })
     vim.api.nvim_create_autocmd("BufEnter", {
