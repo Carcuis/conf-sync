@@ -14,7 +14,6 @@ else { (Get-quote).TrimEnd() | cowsay -f moose -W 80 | lolcat }
 $env:EDITOR = "nvim"
 $env:VIRTUAL_ENV_DISABLE_PROMPT = 1
 
-Import-Module -Name Terminal-Icons
 Import-Module -Name CompletionPredictor
 Import-Module -Name git-aliases-plus -DisableNameChecking
 Import-Module -Name posh-git -arg 0, 0, 1
@@ -124,6 +123,22 @@ function Get-PathList {
         }
     }
 }
+
+# === ls functions ===
+if (Test-HasCommand eza) {
+    function ls { eza --hyperlink --icons=auto @args }
+    function la { eza --hyperlink --icons=auto -a @args }
+    function lag { eza --hyperlink --icons=auto -a --git-ignore @args }
+    function ll { eza --hyperlink --icons=auto -aghHl --git @args }
+    function llg { eza --hyperlink --icons=auto -aghHl --git --git-ignore @args }
+    function llt { eza --hyperlink --icons=auto -aghHl --git --git-ignore -T -L3 @args }
+} else {
+    function ls { Get-ChildItem @args | Format-Wide -AutoSize }
+    function la { Get-ChildItem -Force @args | Format-Wide -AutoSize }
+    function ll { Get-ChildItem -Force @args }
+}
+Set-Alias -Name l -Value ll
+Set-Alias -Name al -Value la
 
 # === network ===
 function Set-Proxy {
@@ -995,12 +1010,6 @@ function Write-ConfSyncGitLog {
     "vimc" = "Start-EditFile $HOME\_vimrc"
     "histc" = "Start-EditFile (Get-PSReadLineOption).HistorySavePath"
     "envs" = "Edit-EnvironmentVariables"
-
-    "l" = "Get-ChildItem"
-    "ls" = "Get-ChildItem | Format-Wide -AutoSize"
-    "al" = "Get-ChildItem -Force | Format-Wide -AutoSize"
-    "la" = "Get-ChildItem -Force | Format-Wide -AutoSize"
-    "ll" = "Get-ChildItem -Force"
     "lsp" = "Get-PathList"
 
     ".." = "cd .."
