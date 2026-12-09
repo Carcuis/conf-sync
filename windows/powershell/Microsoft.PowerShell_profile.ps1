@@ -13,6 +13,7 @@ else { (Get-quote).TrimEnd() | cowsay -f moose -W 80 | lolcat }
 
 $env:EDITOR = "nvim"
 $env:VIRTUAL_ENV_DISABLE_PROMPT = 1
+$env:VTE_VERSION = 8401
 
 Import-Module -Name CompletionPredictor
 Import-Module -Name git-aliases-plus -DisableNameChecking
@@ -844,6 +845,20 @@ function Start-VscodeNvim {
     cmd /c "set NVIM_APPNAME=vscnvim&& nvim $args"
 }
 
+function Connect-Psmux {
+    if ($args.Count -gt 0) {
+        & psmux @args
+        return
+    }
+
+    & psmux list-sessions 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 0) {
+        & psmux attach-session
+    } else {
+        & psmux new-session
+    }
+}
+
 # === conf-sync ===
 function Get-CSCheckConsistencyPs1 {
     $script = "$HOME\.local\bin\conf_sync_check_consistency.ps1"
@@ -1053,6 +1068,8 @@ function Write-ConfSyncGitLog {
     "optv" = "Optimize-VHD"
     "fgrep" = "Search-WordByFzf"
     "vscnvi" = "Start-VscodeNvim"
+    "tm" = "Connect-Psmux"
+    "tmux" = "Connect-Psmux"
 
     # conf-sync
     "csc" = "Invoke-ConfSyncCheckAll"

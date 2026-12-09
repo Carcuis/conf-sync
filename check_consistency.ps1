@@ -123,6 +123,41 @@ $gdu = @{
     remote = "$DIR\.config\gdu\gdu.yaml"
     local = "$HOME\.config\gdu\gdu.yaml"
 }
+$psmux_conf = @{
+    name = "psmux.conf"
+    remote = "$DIR\windows\psmux\psmux.conf"
+    local = "$HOME\.config\psmux\psmux.conf"
+}
+$psmux_window_icon_override = @{
+    name = "psmux window_icon_overrides.yml"
+    remote = "$DIR\windows\psmux\window_icon_overrides.yml"
+    local = "$HOME\.config\psmux\window_icon_overrides.yml"
+}
+$psmux_script_download_defaults = @{
+    name = "psmux download-defaults.ps1"
+    remote = "$DIR\windows\psmux\scripts\download-defaults.ps1"
+    local = "$HOME\.config\psmux\scripts\download-defaults.ps1"
+}
+$psmux_script_install_plugins = @{
+    name = "psmux install-plugins.ps1"
+    remote = "$DIR\windows\psmux\scripts\install-plugins.ps1"
+    local = "$HOME\.config\psmux\scripts\install-plugins.ps1"
+}
+$psmux_script_update_plugins = @{
+    name = "psmux update-plugins.ps1"
+    remote = "$DIR\windows\psmux\scripts\update-plugins.ps1"
+    local = "$HOME\.config\psmux\scripts\update-plugins.ps1"
+}
+$psmux_script_status_metrics = @{
+    name = "psmux status-metrics.ps1"
+    remote = "$DIR\windows\psmux\scripts\status-metrics.ps1"
+    local = "$HOME\.config\psmux\scripts\status-metrics.ps1"
+}
+$psmux_script_window_icon = @{
+    name = "psmux window-icon.ps1"
+    remote = "$DIR\windows\psmux\scripts\window-icon.ps1"
+    local = "$HOME\.config\psmux\scripts\window-icon.ps1"
+}
 $file_list = @(
     $psprofile
     $vimrc
@@ -149,6 +184,13 @@ $extra_file_list = @(
     $vscode_keybindings
     $vscode_settings
     $gdu
+    $psmux_conf
+    $psmux_window_icon_override
+    $psmux_script_download_defaults
+    $psmux_script_install_plugins
+    $psmux_script_update_plugins
+    $psmux_script_status_metrics
+    $psmux_script_window_icon
 )
 
 function Show-Usage {

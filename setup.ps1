@@ -252,6 +252,76 @@ function Install-YaziPackage {
     }
 }
 
+function Install-PsmuxPlugins {
+    if (! (Test-HasCommand psmux)) {
+        Write-WarnMsg "Warning: Psmux is not installed, skip installing Psmux plugins."
+        $script:no_error = $false
+        return
+    }
+
+    $psmux_source = Join-Path $DIR "windows\psmux"
+    $psmux_config_home = Join-Path $HOME ".config\psmux"
+    $psmux_scripts_home = Join-Path $psmux_config_home "scripts"
+
+    if (Test-DirNotInstalled -dir $psmux_config_home -package "Psmux configuration") {
+        try {
+            New-DirIfMissing $psmux_config_home
+            New-DirIfMissing $psmux_scripts_home
+            Copy-Item -LiteralPath (Join-Path $psmux_source "psmux.conf") `
+                -Destination (Join-Path $psmux_config_home "psmux.conf") -Force -ErrorAction Stop
+            Copy-Item -LiteralPath (Join-Path $psmux_source "window_icon_overrides.yml") `
+                -Destination (Join-Path $psmux_config_home "window_icon_overrides.yml") -Force -ErrorAction Stop
+            Copy-Item -Path (Join-Path $psmux_source "scripts\*") `
+                -Destination $psmux_scripts_home -Recurse -Force -ErrorAction Stop
+            Write-InstallStatus -status $true -content "Psmux configuration"
+        } catch {
+            Write-ErrorMsg "Error: Failed to copy Psmux configuration: $($_.Exception.Message)"
+            Write-InstallStatus -status $false -content "Psmux configuration"
+            return
+        }
+    }
+
+    $ppm_home = Join-Path $psmux_config_home "plugins\ppm"
+    $ppm_install_script = Join-Path $ppm_home "scripts\install_plugins.ps1"
+    if (Test-FileNotInstalled -file $ppm_install_script -package "Psmux Plugin Manager (PPM)") {
+        $temporary_repo = Join-Path $env:TEMP "psmux-plugins-$([guid]::NewGuid().ToString('N'))"
+        try {
+            git clone https://github.com/psmux/psmux-plugins.git $temporary_repo
+            if (-not $?) {
+                Write-InstallStatus -status $false -content "Psmux Plugin Manager (PPM)"
+                return
+            }
+
+            New-DirIfMissing (Split-Path $ppm_home -Parent)
+            Copy-Item -LiteralPath (Join-Path $temporary_repo "ppm") `
+                -Destination (Split-Path $ppm_home -Parent) -Recurse -Force -ErrorAction Stop
+            Write-InstallStatus -status $true -content "Psmux Plugin Manager (PPM)"
+        } catch {
+            Write-ErrorMsg "Error: Failed to install PPM: $($_.Exception.Message)"
+            Write-InstallStatus -status $false -content "Psmux Plugin Manager (PPM)"
+            return
+        } finally {
+            if (Test-HasDir $temporary_repo) {
+                Remove-Item -LiteralPath $temporary_repo -Recurse -Force
+            }
+        }
+
+        $install_script = Join-Path $psmux_config_home "scripts\install-plugins.ps1"
+        if (! (Test-HasFile -file $install_script)) {
+            Write-InstallStatus -status $false -content "Psmux plugins"
+            return
+        }
+
+        try {
+            & $install_script
+            Write-InstallStatus -status $true -content "Psmux plugins"
+        } catch {
+            Write-ErrorMsg "Error: Failed to install Psmux plugins: $($_.Exception.Message)"
+            Write-InstallStatus -status $false -content "Psmux plugins"
+        }
+    }
+}
+
 function New-Symlink {
     param(
         [string]$src,
@@ -315,6 +385,7 @@ function Install-All {
     Install-VscLazyNvim
     Install-VifmCustom
     Install-YaziPackage
+    Install-PsmuxPlugins
     Install-LinkFiles
     Register-Paths
 
