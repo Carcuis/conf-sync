@@ -23,7 +23,7 @@
     "chat.permissions.default": "autopilot",
     "chat.viewProgressBadge.enabled": true,
     "chat.viewSessions.orientation": "stacked",
-    "chatgpt.composerEnterBehavior": "cmdIfMultiline",
+    "chatgpt.composerEnterBehavior": "enter",
     "chatgpt.followUpQueueMode": "steer",
     "code-runner.executorMap": {
         "java": "javac -encoding utf8 -d class $fileName && java -Dfile.encoding=UTF-8 -cp class $fileNameWithoutExt",
