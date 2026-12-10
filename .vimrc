@@ -73,7 +73,7 @@ if has("nvim")
     Plug 'rcarriga/nvim-notify'
     Plug 'JoosepAlviste/nvim-ts-context-commentstring'
     Plug 'nvim-treesitter/nvim-treesitter-context'
-    Plug 'ZhiyuanLck/smart-pairs'
+    Plug 'windwp/nvim-autopairs'
     Plug 'lewis6991/gitsigns.nvim'
     Plug 'sindrets/diffview.nvim'
     Plug 'github/copilot.vim'
@@ -1601,20 +1601,10 @@ if has("nvim")
 EOF
 endif
 
-" === smart-pairs ===
+" === nvim-autopairs ===
 if has("nvim")
     lua << EOF
-    require('pairs'):setup {
-        indent = {
-            python = 1,
-        },
-        mapping = {
-            -- jump_left_in_any   = '<m-h>',
-            jump_right_out_any = '<m-l>',
-            jump_left_out_any  = '<m-[>',
-            jump_right_in_any  = '<m-]>',
-        },
-    }
+    require("nvim-autopairs").setup()
 EOF
 endif
 
@@ -3226,3 +3216,14 @@ call extend(g:python_indent, {
     \ 'continue': 'shiftwidth()',
     \ 'closed_paren_align_last_line': v:false,
     \})
+
+" jump out of pair
+lua << EOF
+    vim.keymap.set('i', '<M-l>', function()
+        local _, col = unpack(vim.api.nvim_win_get_cursor(0))
+        local line = vim.api.nvim_get_current_line()
+        local next_col = line:find('[%)%]%}%>%\"\'`]', col + 1)
+        if not next_col then return '' end
+        return string.rep('<Right>', vim.fn.strchars(line:sub(col + 1, next_col)))
+    end, { expr = true, replace_keycodes = true, noremap = true, desc = 'Jump out of pair' })
+EOF
