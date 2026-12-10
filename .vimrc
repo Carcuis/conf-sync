@@ -851,6 +851,26 @@ EOF
             vim.keymap.del('n', keymap, { buffer = bufnr })
         end
     end
+    if vim.fn.has("win32") == 1 and vim.fn.has("nvim-0.13") == 1 then
+        -- Normalize paths around nvim-tree's Git directory aggregation.
+        local git_utils = require("nvim-tree.git.utils")
+        local project_files_to_project_dirs = git_utils.project_files_to_project_dirs
+        git_utils.project_files_to_project_dirs = function(files, cwd)
+            local normalized_files = {}
+            for path, status in pairs(files) do
+                normalized_files[path:gsub("\\", "/")] = status
+            end
+            local dirs = project_files_to_project_dirs(normalized_files, cwd and cwd:gsub("\\", "/"))
+            for kind, statuses in pairs(dirs) do
+                local normalized_statuses = {}
+                for path, values in pairs(statuses) do
+                    normalized_statuses[path:gsub("/", "\\")] = values
+                end
+                dirs[kind] = normalized_statuses
+            end
+            return dirs
+        end
+    end
     require('nvim-tree').setup {
         on_attach = on_attach,
         hijack_cursor = true,
