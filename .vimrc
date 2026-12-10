@@ -3199,6 +3199,9 @@ command -nargs=0 FixEOL %s/\r$//
 " fix wrong spaces often seen in obsidian
 command -nargs=0 FixSpaces %s/ / /g
 
+" clear multi-cursors
+command -nargs=0 ClearMultiCursors call nvim_buf_clear_namespace(0, nvim_create_namespace('nvim.multicursor'), 0, -1)
+
 " auto close last windows
 if has("nvim")
     function CloseWindowsIfLast()
