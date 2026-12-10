@@ -226,6 +226,18 @@ if has("nvim")
         if !exists('$CC') || $CC == ''
             let $CC = 'gcc'
         endif
+        " Neovim cannot resolve Microsoft Store app execution aliases as executables.
+        if !executable('pwsh')
+            let s:pwsh_version = matchstr($PSModulePath, '\cmicrosoft\.powershell_\zs[0-9.]\+\ze_x64__8wekyb3d8bbwe')
+            if !empty(s:pwsh_version)
+                let s:pwsh_dir = $ProgramFiles . '\WindowsApps\Microsoft.PowerShell_' . s:pwsh_version . '_x64__8wekyb3d8bbwe'
+                if isdirectory(s:pwsh_dir) && executable(s:pwsh_dir . '\pwsh.exe')
+                    let $PATH = s:pwsh_dir . ';' . $PATH
+                endif
+                unlet s:pwsh_dir
+            endif
+            unlet s:pwsh_version
+        endif
     else
         let g:python3_host_prog = stdpath('data') . '/pynvim/venv/bin/python3'
     endif
@@ -1997,48 +2009,41 @@ if has("nvim")
             return {}
         end,
     })
+    local function task_filename()
+        return vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ':.')
+    end
+    local function compile_and_run(compiler)
+        local filename = task_filename()
+        local output = vim.fn.fnamemodify(filename, ":r")
+        if vim.fn.has("win32") == 1 then
+            output = (output .. ".exe"):gsub("/", "\\")
+            if not output:find("\\") then output = ".\\" .. output end
+        else
+            output = output .. ".out"
+            if not output:find("/") then output = "./" .. output end
+        end
+        return compiler .. " " .. vim.fn.shellescape(filename) .. " -o " .. vim.fn.shellescape(output) .. " && " .. vim.fn.shellescape(output)
+    end
     local filetype_cmds = {
-        go = "go run",
-        python = "python",
-        sh = "bash",
-        zsh = "zsh",
-        lua = "lua",
-        ps1 = "pwsh -NoLogo -NoProfile -NonInteractive -File",
-        c = function()
-            local filename = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ':~:.')
-            local output = filename:gsub("%.c$", "")
-            local run_prefix = ""
-            if vim.fn.has("win32") == 1 then
-                if not output:find("\\") then run_prefix = ".\\" end
-                output = output .. ".exe"
-            else
-                if not output:find("/") then run_prefix = "./" end
-                output = output .. ".out"
-            end
-            return "gcc " .. filename .. " -o " .. output .. " && " .. run_prefix .. output
-        end,
-        cpp = function()
-            local filename = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ':~:.')
-            local output = filename:gsub("%.cpp$", "")
-            local run_prefix = ""
-            if vim.fn.has("win32") == 1 then
-                if not output:find("\\") then run_prefix = ".\\" end
-                output = output .. ".exe"
-            else
-                if not output:find("/") then run_prefix = "./" end
-                output = output .. ".out"
-            end
-            return "g++ " .. filename .. " -o " .. output .. " && " .. run_prefix .. output
-        end,
+        go = { "go", "run" },
+        python = { "python" },
+        sh = { "bash" },
+        zsh = { "zsh" },
+        lua = { "lua" },
+        ps1 = { "pwsh", "-NoLogo", "-NoProfile", "-NonInteractive", "-File" },
+        c = function() return compile_and_run("gcc") end,
+        cpp = function() return compile_and_run("g++") end,
         java = function()
-            local filename = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ':~:.')
-            local output = filename:gsub("%.java$", "")
-            return "javac -d class " .. filename .. " && java -cp class " .. output
+            local filename = task_filename()
+            local classname = vim.fn.fnamemodify(filename, ":t:r")
+            local classdir = vim.fn.fnamemodify(filename, ":h") .. "/class"
+            return "javac -d " .. vim.fn.shellescape(classdir) .. " " .. vim.fn.shellescape(filename) ..
+                " && java -cp " .. vim.fn.shellescape(classdir) .. " " .. vim.fn.shellescape(classname)
         end,
         mermaid = function()
-            local filename = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ':~:.')
-            local output = filename:gsub("%.mmd$", ""):gsub("%.mermaid$", "") .. ".png"
-            return "mmdc -i " .. filename .. " -o " .. output .. " -s 4"
+            local filename = task_filename()
+            local output = vim.fn.fnamemodify(filename, ":r") .. ".png"
+            return { "mmdc", "-i", filename, "-o", output, "-s", "4" }
         end,
     }
     overseer.register_template({
@@ -2050,9 +2055,8 @@ if has("nvim")
                     cmd = cmd(),
                 }
             else
-                cmd = cmd .. " " .. vim.api.nvim_buf_get_name(0)
                 return {
-                    cmd = vim.split(cmd, " "),
+                    cmd = vim.list_extend(vim.deepcopy(cmd), { vim.api.nvim_buf_get_name(0) }),
                 }
             end
         end,
@@ -2076,8 +2080,10 @@ if has("nvim")
         end,
         builder = function(params)
             return {
-                cmd = "nvim --server " .. params.servername .. " --remote-send \":luafile " .. params.filename ..
-                    "<CR>\" && echo Executing " .. params.filename .. " in Neovim server " .. params.servername,
+                cmd = "nvim --server " .. vim.fn.shellescape(params.servername) .. " --remote-send " ..
+                    vim.fn.shellescape(":luafile " .. vim.fn.fnameescape(params.filename) .. "<CR>") ..
+                    " && echo Executing " .. vim.fn.shellescape(params.filename) ..
+                    " in Neovim server " .. vim.fn.shellescape(params.servername),
                 components = {
                     "on_exit_set_status",
                     "unique",
