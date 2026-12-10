@@ -368,7 +368,7 @@ function Register-Paths {
         "$HOME\.local\bin"
     )
 
-    $old_path = [System.Environment]::GetEnvironmentVariable("PATH")
+    $old_path = [System.Environment]::GetEnvironmentVariable("PATH").Replace("/", "\")
     $old_user_path = [System.Environment]::GetEnvironmentVariable("PATH", "User")
     foreach ($path in $paths) {
         if (! (($old_path.Split(";") | Where-Object { $_ -notmatch "^#" }).Contains($path))) {
