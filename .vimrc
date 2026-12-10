@@ -3217,3 +3217,12 @@ if has("nvim")
                 \ endif
 endif
 
+" disable auto indent for python closed parenthesis
+if !exists('g:python_indent')
+    let g:python_indent = {}
+endif
+call extend(g:python_indent, {
+    \ 'open_paren': 'shiftwidth()',
+    \ 'continue': 'shiftwidth()',
+    \ 'closed_paren_align_last_line': v:false,
+    \})
