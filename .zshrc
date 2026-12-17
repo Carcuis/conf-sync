@@ -187,9 +187,9 @@ fi
 function detect_system() {
     local _uname_a=$(uname -a)
 
-    if [[ $SYSTEM == "Cluster" ]]; then
-        return
-    fi
+    case $SYSTEM in
+        Cluster|STB) return ;;
+    esac
 
     if [[ $_uname_a =~ Microsoft ]]; then
         SYSTEM="WSL1"
