@@ -240,6 +240,112 @@ function Set-ProxyJump {
     Write-Host "Activated ProxyJump: $host_or_action"
 }
 
+function Copy-SshPublicKey {
+    $identity = $null
+    $destination = $null
+    $sshOptions = @()
+    $force = $false
+    $dryRun = $false
+    $arguments = @($args)
+
+    for ($index = 0; $index -lt $arguments.Count; $index++) {
+        $argument = $arguments[$index]
+        switch -Exact -CaseSensitive ($argument) {
+            { $_ -cin '-i', '-p', '-o', '-F' } {
+                if (++$index -ge $arguments.Count) {
+                    Write-Error "Missing argument for $argument"
+                    return
+                }
+                if ($argument -eq '-i') {
+                    $identity = $arguments[$index]
+                } else {
+                    $sshOptions += $argument, $arguments[$index]
+                }
+            }
+            '-f' { $force = $true }
+            '-n' { $dryRun = $true }
+            { $_ -in '-h', '--help' } {
+                Write-Host 'Usage: ssh-copy-id [-f] [-n] [-i identity_file] [-p port] [-o ssh_option] [-F config_file] [user@]hostname'
+                return
+            }
+            default {
+                if ($argument.StartsWith('-') -or $destination) {
+                    Write-Error "Unexpected argument: $argument"
+                    return
+                }
+                $destination = $argument
+            }
+        }
+    }
+
+    if (-not $destination) {
+        Write-Error 'Usage: ssh-copy-id [-f] [-n] [-i identity_file] [-p port] [-o ssh_option] [-F config_file] [user@]hostname'
+        return
+    }
+
+    $keys = @()
+    if ($identity) {
+        if (-not $identity.EndsWith('.pub')) { $identity += '.pub' }
+        if (-not (Test-Path -LiteralPath $identity -PathType Leaf)) {
+            Write-Error "Public key not found: $identity"
+            return
+        }
+        $keys = @(Get-Content -LiteralPath $identity -ErrorAction Stop)
+    } else {
+        if (Get-Command ssh-add -ErrorAction SilentlyContinue) {
+            $keys = @(ssh-add -L 2>$null)
+            if ($LASTEXITCODE -ne 0) { $keys = @() }
+        }
+        if (-not $keys.Count) {
+            $publicKey = Get-ChildItem -LiteralPath (Join-Path $HOME '.ssh') -Filter 'id*.pub' -File -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -notlike '*-cert.pub' } |
+                Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if ($publicKey) { $keys = @(Get-Content -LiteralPath $publicKey.FullName -ErrorAction Stop) }
+        }
+    }
+    $keys = @($keys | Where-Object { $_ -match '^\s*(ssh-|ecdsa-|sk-)[^\s]+\s+\S+' })
+    if (-not $keys.Count) {
+        Write-Error 'No public keys found. Specify one with -i or add a key to ssh-agent.'
+        return
+    }
+
+    $mode = if ($dryRun) { 'dry-run' } elseif ($force) { 'force' } else { 'normal' }
+    $remoteCommand = @'
+umask 077
+mode=__MODE__
+if [ "$mode" != dry-run ]; then
+    mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh" || exit 1
+    touch "$HOME/.ssh/authorized_keys" && chmod 600 "$HOME/.ssh/authorized_keys" || exit 1
+fi
+count=0
+while IFS= read -r key || [ -n "$key" ]; do
+    set -f
+    set -- $key
+    [ "$#" -ge 2 ] || continue
+    if [ "$mode" != force ] && [ -f "$HOME/.ssh/authorized_keys" ] &&
+        awk -v type="$1" -v blob="$2" '{ for (i = 1; i < NF; i++) if ($i == type && $(i + 1) == blob) found = 1 } END { exit !found }' "$HOME/.ssh/authorized_keys"; then
+        continue
+    fi
+    if [ "$mode" = dry-run ]; then
+        printf '%s\n' "$key"
+    else
+        if [ -s "$HOME/.ssh/authorized_keys" ] && [ -n "$(tail -c 1 "$HOME/.ssh/authorized_keys")" ]; then
+            printf '\n' >> "$HOME/.ssh/authorized_keys" || exit 1
+        fi
+        printf '%s\n' "$key" >> "$HOME/.ssh/authorized_keys" || exit 1
+    fi
+    count=$((count + 1))
+done
+if [ "$mode" = dry-run ]; then
+    printf 'Keys that would be added: %s\n' "$count" >&2
+else
+    printf 'Keys added: %s\n' "$count" >&2
+fi
+'@.Replace('__MODE__', $mode).Replace("`r`n", "`n")
+    $keys | & ssh @sshOptions $destination $remoteCommand
+    if ($LASTEXITCODE -ne 0) { Write-Error "ssh failed with exit code $LASTEXITCODE" }
+}
+
 # === python environment variables ===
 function Test-CondaHooked {
     if ($env:CONDA_EXE) {
@@ -1044,6 +1150,7 @@ function Write-ConfSyncGitLog {
     "upx" = "Disable-Proxy"
     "wd" = "Test-WebConnection"
     "pjp" = "Set-ProxyJump"
+    "ssh-copy-id" = "Copy-SshPublicKey"
 
     # miniconda functions
     "cdhk" = "Invoke-CondaHook"
