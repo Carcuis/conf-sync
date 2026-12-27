@@ -126,6 +126,7 @@ function Get-PathList {
 }
 
 # === ls functions ===
+Remove-Alias -Name ls -ErrorAction SilentlyContinue
 if (Test-HasCommand eza) {
     function ls { eza --hyperlink --icons=auto @args }
     function la { eza --hyperlink --icons=auto -a @args }
