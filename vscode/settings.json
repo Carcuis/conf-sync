@@ -162,6 +162,10 @@
     },
     "workbench.colorTheme": "Dark 2026",
     "workbench.editor.highlightModifiedTabs": true,
+    "workbench.editorAssociations": {
+        "*.copilotmd": "vscode.markdown.preview.editor",
+        "*.md": "vscode.markdown.editor"
+    },
     "workbench.iconTheme": "material-icon-theme",
     "workbench.list.smoothScrolling": true,
     "workbench.localHistory.maxFileEntries": 500,
