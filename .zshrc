@@ -668,7 +668,7 @@ export HOMEBREW_NO_ASK=true
 # === tmux ===
 export TMUX_TITLE_HOST=${_HOST_NAME:-$HOST}
 export TMUX_HOST_NAME=${$(_host_identifier):-$HOST}
-export TMUX_SYSTEM=$SYSTEM
+[[ $SYSTEM =~ ^(Android|STB)$ ]] && export TMUX_STATUS_NO_NET=1 TMUX_STATUS_NO_CPU=1
 
 # === fzf ===
 if command -v fzf > /dev/null; then
