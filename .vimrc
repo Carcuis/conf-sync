@@ -3247,7 +3247,8 @@ call extend(g:python_indent, {
     \})
 
 " jump out of pair
-lua << EOF
+if has("nvim")
+    lua << EOF
     vim.keymap.set('i', '<M-l>', function()
         local _, col = unpack(vim.api.nvim_win_get_cursor(0))
         local line = vim.api.nvim_get_current_line()
@@ -3256,3 +3257,4 @@ lua << EOF
         return string.rep('<Right>', vim.fn.strchars(line:sub(col + 1, next_col)))
     end, { expr = true, replace_keycodes = true, noremap = true, desc = 'Jump out of pair' })
 EOF
+endif
