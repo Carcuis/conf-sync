@@ -58,7 +58,7 @@ if has("nvim")
     Plug 'alec-gibson/nvim-tetris'
     Plug 'nvim-lua/popup.nvim'
     Plug 'catgoose/nvim-colorizer.lua'
-    Plug 'romus204/tree-sitter-manager.nvim'
+    Plug 'nvim-treesitter/nvim-treesitter', { 'branch': 'main', 'do': ':TSUpdate' }
     Plug 'nvim-lualine/lualine.nvim'
     Plug 'folke/which-key.nvim'
     Plug 'lukas-reineke/indent-blankline.nvim'
@@ -1034,16 +1034,18 @@ if has("nvim")
 EOF
 endif
 
-" === tree-sitter-manager.nvim ===
+" === nvim-treesitter ===
 if has("nvim")
     lua << EOF
-    require('tree-sitter-manager').setup({
-        ensure_installed = {
-            "python", "c", "cpp", "lua", "bash", "vim", "vimdoc", "go", "css", "javascript", "typescript", "make",
-            "zsh", "markdown", "markdown_inline", "toml", "yaml", "xml", "git_config", "json", "json5", "sql",
-            "latex", "regex", "powershell", "java", "gitattributes", "gitignore", "cmake", "html", "hlsplaylist",
-            "ssh_config"
-        },
+    require('nvim-treesitter').install({
+        "python", "c", "cpp", "lua", "bash", "vim", "vimdoc", "go", "css", "javascript", "typescript", "make",
+        "zsh", "markdown", "markdown_inline", "toml", "yaml", "xml", "git_config", "json", "json5", "sql",
+        "latex", "regex", "powershell", "java", "gitattributes", "gitignore", "cmake", "html", "ssh_config"
+    })
+    vim.api.nvim_create_autocmd('FileType', {
+        callback = function(args)
+            pcall(vim.treesitter.start, args.buf)
+        end,
     })
 EOF
 endif
