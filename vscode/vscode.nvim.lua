@@ -540,7 +540,7 @@ function M.set_autocmds()
     vim.api.nvim_create_autocmd("TextYankPost", {
         group = M.autogroup,
         callback = function()
-            vim.highlight.on_yank({ higroup = "Search", timeout = 300 })
+            vim.hl.hl_op({ higroup = "Search", timeout = 300 })
         end,
     })
     vim.api.nvim_create_autocmd("FileType", {
