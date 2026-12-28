@@ -81,7 +81,7 @@ if has("nvim")
     Plug 'kevinhwang91/nvim-hlslens'
     Plug 'NMAC427/guess-indent.nvim'    " indentation-detection
     Plug 'lukas-reineke/virt-column.nvim'
-    Plug 'https://codeberg.org/andyg/leap.nvim'
+    Plug 'https://git.disroot.org/andyg/leap.nvim'
     Plug 'fannheyward/telescope-coc.nvim'
     Plug 'NeogitOrg/neogit'
     Plug 'Bekaboo/dropbar.nvim'
