@@ -1575,7 +1575,7 @@ if has("nvim")
         wilder.branch(
             wilder.cmdline_pipeline({
                 fuzzy = 1,
-                fuzzy_filter = wilder.lua_fzy_filter(),
+                fuzzy_filter = vim.fn.has('android') == 1 and wilder.vim_fuzzy_filter() or wilder.lua_fzy_filter(),
             }),
             wilder.vim_search_pipeline()
         ),
