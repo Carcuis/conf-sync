@@ -2956,7 +2956,7 @@ EOF
 endif
 
 " === smear-cursor.nvim ===
-if has("nvim") && !exists("g:neovide")
+if has("nvim") && !exists("g:neovide") && !(has("android") && luaeval("jit.arch == 'arm'"))
     lua << EOF
     vim.api.nvim_create_autocmd("User", {
         pattern = "Startified",
