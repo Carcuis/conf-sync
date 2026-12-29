@@ -1799,6 +1799,9 @@ endif
 
 " === copilot.vim ===
 if has("nvim")
+    if has("android")
+        let g:copilot_version = v:false
+    endif
     imap <silent><script><expr> <M-a> copilot#Accept("\<CR>")
     imap <M-Right> <Plug>(copilot-accept-word)
     imap <M-C-Right> <Plug>(copilot-accept-line)
