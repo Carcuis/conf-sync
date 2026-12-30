@@ -3228,7 +3228,7 @@ EOF
 endif
 
 " === neoscroll.nvim ===
-if has("nvim") && !exists("g:neovide")
+if has("nvim") && !exists("g:neovide") && !(has("android") && luaeval("jit.arch == 'arm'"))
     lua << EOF
     local neoscroll = require("neoscroll")
     neoscroll.setup({
