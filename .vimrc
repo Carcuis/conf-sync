@@ -76,8 +76,8 @@ if has("nvim")
     Plug 'windwp/nvim-autopairs'
     Plug 'lewis6991/gitsigns.nvim'
     Plug 'sindrets/diffview.nvim'
-    Plug 'github/copilot.vim'
-    Plug 'ofseed/copilot-status.nvim'
+    Plug 'zbirenbaum/copilot.lua'
+    Plug 'AndreM222/copilot-lualine'
     Plug 'kevinhwang91/nvim-hlslens'
     Plug 'NMAC427/guess-indent.nvim'    " indentation-detection
     Plug 'lukas-reineke/virt-column.nvim'
@@ -1317,13 +1317,18 @@ if has("nvim")
                 },
                 {
                     'copilot',
-                    show_running = true,
+                    on_click = function() require("copilot.command").toggle() end,
                     symbols = {
                         status = {
-                            enabled = "",
-                            disabled = "",
+                            icons = {
+                                enabled = "",
+                                sleep = "",
+                                disabled = "",
+                                warning = "",
+                                unknown = "",
+                            },
                         },
-                        spinners = require("copilot-status.spinners").dots,
+                        spinners = "star",
                     },
                     padding = { left = 1, right = 0 },
                 },
@@ -1797,21 +1802,218 @@ if ! has("nvim")
     let g:markdown_fenced_languages = ['html', 'python', 'bash=sh', 'vim', 'zsh', 'lua', 'cpp', 'c']
 endif
 
-" === copilot.vim ===
+" === copilot.lua ===
 if has("nvim")
-    if has("android")
-        let g:copilot_version = v:false
-    endif
-    imap <silent><script><expr> <M-a> copilot#Accept("\<CR>")
-    imap <M-Right> <Plug>(copilot-accept-word)
-    imap <M-C-Right> <Plug>(copilot-accept-line)
-    imap <M-p> <Plug>(copilot-previous)
-    imap <M-n> <Plug>(copilot-next)
-    let g:copilot_no_tab_map = v:true
-    let g:copilot_filetypes = {
-                \ 'rip-substitute' : v:false,
-                \ 'grug-far' : v:false,
-                \ }
+    lua << EOF
+    local android = vim.fn.has("android") == 1
+    if android then
+        local uv = vim.uv
+        local root = vim.fn.stdpath("data") .. "/copilot-termux-deps/installs"
+        local existing = vim.fn.stdpath("data") .. "/copilot-termux-deps"
+        local server_rel = "/node_modules/@github/copilot-language-server/dist/language-server.js"
+        local callbacks, node_info, node_waiters
+
+        local function run(command, callback)
+            local ok, process = pcall(vim.system, command, { text = true, timeout = 600000 }, function(result)
+                vim.schedule(function()
+                    if result.code ~= 0 then
+                        local output = vim.trim(result.stderr or "")
+                        if output == "" then output = vim.trim(result.stdout or "") end
+                        callback(command[1] .. " failed (exit " .. tostring(result.code) .. "): " .. output)
+                    else
+                        callback(nil, result.stdout or "")
+                    end
+                end)
+            end)
+            if not ok then callback("Could not start " .. command[1] .. ": " .. tostring(process)) end
+        end
+
+        local function with_args(command, args)
+            local result = type(command) == "table" and vim.deepcopy(command) or { command }
+            return vim.list_extend(result, args)
+        end
+
+        local function get_node(callback)
+            if node_info then callback(nil, node_info); return end
+            if node_waiters then table.insert(node_waiters, callback); return end
+            node_waiters = { callback }
+            local command = require("copilot.config").copilot_node_command
+            run(with_args(command, { "-p", "JSON.stringify({platform:process.platform,arch:process.arch,prefix:process.config.variables.node_prefix})" }), function(err, output)
+                local info
+                if not err then
+                    local ok, decoded = pcall(vim.json.decode, output)
+                    if not ok or type(decoded) ~= "table" or decoded.platform ~= "android"
+                        or type(decoded.arch) ~= "string" or not decoded.arch:match("^[%w_]+$") then
+                        err = "Could not determine Android Node.js architecture: " .. tostring(output)
+                    else
+                        info = { arch = decoded.arch, prefix = decoded.prefix, command = command }
+                        node_info = info
+                    end
+                end
+                local waiting = node_waiters
+                node_waiters = nil
+                for _, cb in ipairs(waiting) do cb(err, info) end
+            end)
+        end
+
+        local function watcher_rel(arch)
+            return "/node_modules/@github/copilot-language-server/dist/compiled/android/" .. arch .. "/watcher.node"
+        end
+
+        local function usable(prefix, arch)
+            local server = uv.fs_realpath(prefix .. server_rel)
+            if server and uv.fs_stat(prefix .. watcher_rel(arch)) then return server end
+        end
+
+        local function install(node, callback)
+            if callbacks then table.insert(callbacks, callback); return end
+            callbacks = { callback }
+            local function done(err, path)
+                local waiting = callbacks
+                callbacks = nil
+                for _, cb in ipairs(waiting) do cb(err, path) end
+            end
+            if vim.fn.mkdir(root, "p", 448) == 0 and not uv.fs_stat(root) then
+                done("Could not create " .. root)
+                return
+            end
+            local lock = root .. "/install.lock"
+            local locked, lock_error = uv.fs_mkdir(lock, 448)
+            if not locked then
+                done("Cannot acquire " .. lock .. ": " .. tostring(lock_error)
+                    .. "; if no install is running, remove this lock directory")
+                return
+            end
+            local stage = root .. "/install-" .. uv.os_getpid() .. "-" .. tostring(uv.hrtime())
+            local function finish(err, path)
+                local unlocked, unlock_error = uv.fs_rmdir(lock)
+                if not unlocked then
+                    err = (err and err .. "; " or "") .. "could not release " .. lock .. ": " .. tostring(unlock_error)
+                end
+                if err then err = err .. " (installation directory: " .. stage .. ")" end
+                done(err, path)
+            end
+            local created, create_error = uv.fs_mkdir(stage, 448)
+            if not created then
+                finish("Could not create installation directory: " .. tostring(create_error))
+                return
+            end
+            vim.notify("Installing the latest Copilot language server for Android " .. node.arch .. "...", vim.log.levels.INFO)
+            local function npm_install(build_tools, callback_fn)
+                local command = { "npm", "install", "--prefix", stage, "--no-save", "--ignore-scripts",
+                    "--no-audit", "--no-fund", "--os=android", "--cpu=" .. node.arch,
+                    "@github/copilot-language-server@latest", "@parcel/watcher@latest" }
+                if build_tools then table.insert(command, "node-gyp@latest") end
+                run(command, callback_fn)
+            end
+            local function publish(watcher)
+                local destination = stage .. watcher_rel(node.arch)
+                if not uv.fs_stat(stage .. server_rel) or not uv.fs_stat(watcher) then
+                    finish("npm did not install the expected server and Android watcher"); return
+                end
+                local dir = vim.fs.dirname(destination)
+                if vim.fn.mkdir(dir, "p", 448) == 0 and not uv.fs_stat(dir) then
+                    finish("Could not create watcher directory " .. dir); return
+                end
+                if not uv.fs_lstat(destination) then
+                    local linked, link_error = uv.fs_symlink(watcher, destination)
+                    if not linked then finish("Could not link Android watcher: " .. tostring(link_error)); return end
+                end
+                run(with_args(node.command, { "-e", "require(process.argv[1])", destination }), function(probe_error)
+                    if probe_error then finish("Android watcher test: " .. probe_error); return end
+                    local temporary = root .. "/.current-" .. uv.os_getpid() .. "-" .. tostring(uv.hrtime())
+                    local ok_link, pointer_error = uv.fs_symlink(stage, temporary)
+                    if not ok_link then finish("Could not create current link: " .. tostring(pointer_error)); return end
+                    local published, publish_error = uv.fs_rename(temporary, root .. "/current")
+                    if not published then
+                        local removed, remove_error = uv.fs_unlink(temporary)
+                        finish("Could not publish installation: " .. tostring(publish_error)
+                            .. (removed and "" or "; could not remove temporary link: " .. tostring(remove_error)))
+                        return
+                    end
+                    finish(nil, stage .. server_rel)
+                end)
+            end
+            npm_install(false, function(err)
+                if err then finish(err); return end
+                local prebuilt = stage .. "/node_modules/@parcel/watcher-android-" .. node.arch .. "/watcher.node"
+                if uv.fs_stat(prebuilt) then publish(prebuilt); return end
+                vim.notify("No Android " .. node.arch .. " watcher prebuild; compiling Parcel watcher from source", vim.log.levels.INFO)
+                npm_install(true, function(install_error)
+                    if install_error then finish(install_error); return end
+                    local package_dir = stage .. "/node_modules/@parcel/watcher"
+                    local args = { stage .. "/node_modules/node-gyp/bin/node-gyp.js", "rebuild", "--jobs", "2", "--directory", package_dir }
+                    if type(node.prefix) == "string" and uv.fs_stat(node.prefix .. "/include/node/common.gypi") then
+                        vim.list_extend(args, { "--nodedir", node.prefix })
+                    end
+                    run(with_args(node.command, args), function(build_error)
+                        if build_error then
+                            finish("Could not build Android " .. node.arch .. " watcher (requires clang, make, Python and Node headers): " .. build_error)
+                            return
+                        end
+                        publish(package_dir .. "/build/Release/watcher.node")
+                    end)
+                end)
+            end)
+        end
+
+        local installer = require("copilot.lsp.installer")
+        local original_ensure = installer.ensure
+        installer.ensure = function(server_type, callback)
+            if server_type ~= "nodejs" then return original_ensure(server_type, callback) end
+            vim.defer_fn(function()
+                get_node(function(err, node)
+                    if err then callback(err); return end
+                    local server = usable(root .. "/current", node.arch) or usable(existing, node.arch)
+                    if server then
+                        callback(nil, server)
+                    else
+                        install(node, function(install_error, path)
+                            if not install_error then
+                                vim.notify("Copilot language server installed successfully", vim.log.levels.INFO)
+                            end
+                            callback(install_error, path)
+                        end)
+                    end
+                end)
+            end, 1000)
+        end
+        vim.api.nvim_create_user_command("CopilotTermuxUpdate", function()
+            get_node(function(node_error, node)
+                if node_error then
+                    vim.notify("Copilot Termux update failed: " .. node_error, vim.log.levels.ERROR)
+                    return
+                end
+                install(node, function(err)
+                    if err then
+                        vim.notify("Copilot Termux update failed: " .. err, vim.log.levels.ERROR)
+                    else
+                        vim.notify("Copilot Termux updated; restart Neovim to use it", vim.log.levels.INFO)
+                    end
+                end)
+            end)
+        end, {})
+    end
+    require("copilot").setup({
+        server = {
+            type = android and "nodejs" or "binary",
+        },
+        suggestion = {
+            auto_trigger = true,
+            keymap = {
+                accept = "<M-a>",
+                accept_word = "<M-Right>",
+                accept_line = "<M-C-Right>",
+                next = "<M-n>",
+                prev = "<M-p>",
+            },
+        },
+        filetypes = {
+            ["rip-substitute"] = false,
+            ["grug-far"] = false,
+        },
+    })
+EOF
 endif
 
 " === guess-indent.nvim ===
