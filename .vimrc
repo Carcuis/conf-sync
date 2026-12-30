@@ -2163,6 +2163,26 @@ if has("nvim")
             "winfixwidth",
         },
     })
+    local show_scrollbar, show_minimap
+    local function restore_scrollbar_and_minimap()
+        if show_scrollbar then
+            show_scrollbar = false
+            vim.cmd.ScrollbarShow()
+        end
+        if show_minimap then
+            show_minimap = false
+            vim.cmd.MinimapShow()
+        end
+    end
+    resession.add_hook("pre_load", function()
+        local scrollbar = package.loaded["scrollbar.renderer"]
+        local minimap = package.loaded["scrollbar.minimap.renderer"]
+        show_scrollbar = scrollbar and scrollbar.is_visible()
+        show_minimap = minimap and minimap.is_visible()
+        vim.schedule(restore_scrollbar_and_minimap)
+        if show_scrollbar then vim.cmd.ScrollbarHide() end
+        if show_minimap then vim.cmd.MinimapHide() end
+    end)
     vim.keymap.set("n", "<leader>ss", resession.save, { desc = "Save Session" })
     vim.keymap.set("n", "<leader>sl", resession.load, { desc = "Load Session" })
     vim.keymap.set("n", "<leader>sd", resession.delete, { desc = "Delete Session" })
@@ -2175,6 +2195,7 @@ if has("nvim")
             vim.fn.OpenUnfocusedNvimTreeInNewWindow()
         end
         vim.cmd.VenvSelectCached()
+        restore_scrollbar_and_minimap()
     end)
 EOF
     function LoadSessionInCwd()
