@@ -2962,6 +2962,61 @@ if has("nvim") && !exists("g:neovide") && !(has("android") && luaeval("jit.arch 
         pattern = "Startified",
         once = true,
         callback = function()
+            local animation = require('smear_cursor.animation')
+            if not animation._deferred_replace_real_cursor then
+                local replace_real_cursor = assert(animation.replace_real_cursor)
+                local expected_hash = 3246608685
+                vim.defer_fn(function()
+                    local info = debug.getinfo(replace_real_cursor, 'S')
+                    if not info or info.source:sub(1, 1) ~= '@' then
+                        vim.notify('smear-cursor: cannot locate replace_real_cursor source', vim.log.levels.WARN)
+                        return
+                    end
+                    local work = vim.uv.new_work(function(path, first, last)
+                        local ok, result = pcall(function()
+                            local file, open_err = io.open(path, 'rb')
+                            if not file then error(open_err, 0) end
+                            local source, read_err = file:read('*a')
+                            local closed, close_err = file:close()
+                            if not source then error(read_err, 0) end
+                            if not closed then error(close_err, 0) end
+                            if first < 1 or last < first then error('invalid function source range', 0) end
+
+                            local hash, pos = 0, 1
+                            for line = 1, last do
+                                if pos > #source then error('invalid function source range', 0) end
+                                local line_end = source:find('\n', pos, true) or #source
+                                if line >= first then
+                                    for i = pos, line_end do
+                                        hash = (hash * 31 + source:byte(i)) % 4294967296
+                                    end
+                                end
+                                pos = line_end + 1
+                            end
+                            return hash
+                        end)
+                        if not ok then return '', tostring(result) end
+                        return result, ''
+                    end, function(actual_hash, err)
+                        vim.schedule(function()
+                            if err ~= '' then
+                                vim.notify('smear-cursor hash check failed: ' .. err, vim.log.levels.WARN)
+                            elseif actual_hash ~= expected_hash then
+                                vim.notify('smear-cursor replace_real_cursor changed; review the monkey patch', vim.log.levels.WARN)
+                            end
+                        end)
+                    end)
+                    local queued, err = work:queue(info.source:sub(2), info.linedefined, info.lastlinedefined)
+                    if not queued then
+                        vim.notify('smear-cursor hash check could not start: ' .. tostring(err), vim.log.levels.WARN)
+                    end
+                end, 1000)
+                -- Window creation must not run inside text-locked autocmds.
+                animation.replace_real_cursor = function(only_hide)
+                    vim.schedule(function() replace_real_cursor(only_hide) end)
+                end
+                animation._deferred_replace_real_cursor = true
+            end
             require('smear_cursor').setup({
                 legacy_computing_symbols_support = true,
             })
