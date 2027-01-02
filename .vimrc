@@ -1039,7 +1039,7 @@ if has("nvim")
     lua << EOF
     require('nvim-treesitter').install({
         "python", "c", "cpp", "lua", "bash", "vim", "vimdoc", "go", "css", "javascript", "typescript", "make",
-        "zsh", "markdown", "markdown_inline", "toml", "yaml", "xml", "git_config", "json", "json5", "sql",
+        "zsh", "markdown", "markdown_inline", "toml", "yaml", "xml", "git_config", "json", "json5", "sql", "rust",
         "latex", "regex", "powershell", "java", "gitattributes", "gitignore", "cmake", "html", "ssh_config"
     })
     vim.api.nvim_create_autocmd('FileType', {
